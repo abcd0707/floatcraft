@@ -1,0 +1,50 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+
+android {
+    namespace 'com.bo.injector'
+
+    signingConfigs {
+        release {
+            storeFile file('release.jks')
+            storePassword 'floatcraft123'
+            keyAlias 'floatcraft'
+            keyPassword 'floatcraft123'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+    }
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.bo.injector'
+        minSdk 26
+        targetSdk 36
+        versionCode 11
+        versionName '1.9'
+    }
+
+    buildFeatures {
+        compose true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation fileTree(dir: 'libs', include: ['*.jar'])
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.compose.ui:ui:1.8.2'
+    implementation 'androidx.compose.material3:material3:1.4.0'
+}
