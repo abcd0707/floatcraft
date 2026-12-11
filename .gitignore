@@ -1,0 +1,31 @@
+# 构建产物
+build/
+.gradle/
+out/
+*.apk
+*.idsig
+*.dex
+
+# 签名密钥（不要提交！）
+*.jks
+*.keystore
+
+# 本地环境
+local.properties
+*.log
+
+# 缓存
+__pycache__/
+*.pyc
+poc/out/
+payload/out/
+poc/coreout/
+
+# IDE / 系统
+.idea/
+.DS_Store
+
+# 注入用签名密钥（自行生成，见 README）
+**/signer.pk8
+**/signer.crt.der
+**/signer.crt
