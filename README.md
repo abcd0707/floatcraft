@@ -78,4 +78,6 @@ window_info、speed_set/get。
 
 本项目采用 [MIT License](LICENSE)，你可以自由使用、修改、分发，包括商用，只需保留版权声明。
 
+作者：相望x60（B站：[https://b23.tv/Jn3QjjC](https://b23.tv/Jn3QjjC)）
+
 免责声明：本软件按"原样"提供，作者不对任何使用后果负责。请仅用于你拥有或已获授权修改的应用；任何滥用行为与作者无关。
