@@ -103,22 +103,31 @@ final class ToolMenuWindow {
         title.setPadding(dp(4), 0, 0, dp(8));
         card.addView(title);
 
+        boolean land = Ui.landscape(ctx);
+        android.view.ViewGroup items = land
+                ? new android.widget.GridLayout(ctx)
+                : card;
+        if (land) {
+            ((android.widget.GridLayout) items).setColumnCount(2);
+            card.addView(items);
+        }
         for (int idx : BoSettings.order) {
             View v = entryFor(idx);
-            if (v != null) card.addView(v);
+            if (v != null) items.addView(v);
         }
 
-        card.addView(entry("bo_icon_net.png", "设置", "球大小 / 透明度 / 位置 / 主题", 0xFF64748B, 'S',
+        View settings = entry("bo_icon_net.png", "设置", "球大小 / 透明度 / 位置 / 主题", 0xFF64748B, 'S',
                 new Runnable() {
                     @Override
                     public void run() {
                         OverlayHost.closeMenu();
                         OverlayHost.openSettings();
                     }
-                }));
+                });
+        items.addView(settings);
 
         FrameLayout.LayoutParams cardLp = new FrameLayout.LayoutParams(
-                dp(290), FrameLayout.LayoutParams.WRAP_CONTENT);
+                land ? dp(460) : dp(290), FrameLayout.LayoutParams.WRAP_CONTENT);
         cardLp.gravity = Gravity.CENTER;
         root.addView(card, cardLp);
     }
