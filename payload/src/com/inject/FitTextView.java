@@ -16,7 +16,7 @@ final class FitTextView extends TextView {
 
     void setPreferSp(float sp) {
         preferSp = sp;
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(getContext(), (int) sp));
     }
 
     void setMinSp(float sp) {
@@ -34,7 +34,7 @@ final class FitTextView extends TextView {
             float limit = Math.max(1, avail - padding);
             while (size > minSp && paint.measureText(getText().toString()) > limit) {
                 size -= 0.5f;
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, size);
+                setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(getContext(), (int) size));
                 paint = getPaint();
             }
         }

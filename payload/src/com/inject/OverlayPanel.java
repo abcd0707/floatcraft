@@ -101,6 +101,15 @@ final class OverlayPanel {
         }
     }
 
+    void relayout() {
+        if (!attached) return;
+        clampPos();
+        try {
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
+    }
+
     void show() {
         if (attached) return;
         clampPos();
@@ -138,7 +147,7 @@ final class OverlayPanel {
     }
 
     private int dp(float v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, (int) v);
     }
 
     private final class BallView extends View {

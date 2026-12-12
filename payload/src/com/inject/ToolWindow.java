@@ -58,6 +58,7 @@ final class ToolWindow {
     private final Config cfg;
 
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private LinearLayout listParent;
     private LinearLayout root;
     private boolean shown;
@@ -104,8 +105,26 @@ final class ToolWindow {
 
     /* ---------------- 显示 / 隐藏 ---------------- */
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         lp = newParams();
@@ -114,6 +133,25 @@ final class ToolWindow {
         Anim.in(root);
         refreshAll();
         startMemLoop();
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = newParams();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -160,6 +198,7 @@ final class ToolWindow {
     /* ---------------- 构建界面 ---------------- */
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         Layout2 l2 = new Layout2(ctx, Ui.landscape(ctx));
         root = l2.root;
         LinearLayout content = l2.controls;
@@ -180,7 +219,7 @@ final class ToolWindow {
         memView = new TextView(ctx);
         memView.setText("内存读取中…");
         memView.setTextColor(Ui.accentText());
-        memView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        memView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         memView.setTypeface(Typeface.MONOSPACE);
         memView.setPadding(dp(2), dp(2), 0, dp(2));
         content.addView(memView);
@@ -188,7 +227,7 @@ final class ToolWindow {
         statusView = new TextView(ctx);
         statusView.setText("就绪");
         statusView.setTextColor(Ui.dim());
-        statusView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        statusView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         statusView.setPadding(0, dp(4), 0, dp(4));
         content.addView(statusView);
 
@@ -225,7 +264,7 @@ final class ToolWindow {
         TextView dot = new TextView(ctx);
         dot.setText("● ");
         dot.setTextColor(cfg.color);
-        dot.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+        dot.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 10));
         row1.addView(dot);
 
         FitTextView title = new FitTextView(ctx);
@@ -353,7 +392,7 @@ final class ToolWindow {
         valueView = new TextView(ctx);
         valueView.setText(inputText.isEmpty() ? "点这里输入数值" : inputText);
         valueView.setTextColor(inputText.isEmpty() ? 0x668FA6BF : Ui.text());
-        valueView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        valueView.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 15));
         valueView.setTypeface(Typeface.MONOSPACE);
         valueView.setBackground(round(Ui.panel(), dp(8), 1, Ui.stroke()));
         valueView.setPadding(dp(10), dp(8), dp(10), dp(8));
@@ -410,7 +449,7 @@ final class ToolWindow {
         TextView v = new TextView(ctx);
         v.setText(key);
         v.setTextColor(Ui.text());
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 14));
         v.setGravity(Gravity.CENTER);
         v.setBackground(round(Ui.chip(), dp(8), 0, 0));
         return v;
@@ -1072,7 +1111,7 @@ final class ToolWindow {
     private TextView chip(String text, boolean selected) {
         FitTextView v = new FitTextView(ctx);
         v.setText(text);
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(8), dp(5), dp(8), dp(6));
         styleChip(v, selected);
@@ -1092,7 +1131,7 @@ final class ToolWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 
     private volatile boolean scanning;
@@ -1127,13 +1166,13 @@ final class ToolWindow {
                 row.setPadding(dp(8), dp(8), dp(8), dp(8));
 
                 TextView text = new TextView(ctx);
-                text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                text.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
                 text.setTypeface(Typeface.MONOSPACE);
                 text.setTextColor(Ui.text());
                 row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
                 TextView check = new TextView(ctx);
-                check.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+                check.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 16));
                 check.setGravity(Gravity.CENTER);
                 check.setPadding(dp(6), dp(2), dp(6), dp(2));
                 check.setBackground(round(Ui.chip(), dp(6), 0, 0));

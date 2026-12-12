@@ -26,6 +26,7 @@ final class SettingsWindow {
     private final WindowManager wm;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private android.view.View root;
     private boolean shown;
     private TextView status;
@@ -40,8 +41,26 @@ final class SettingsWindow {
         return shown;
     }
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         lp = newParams();
@@ -49,6 +68,25 @@ final class SettingsWindow {
         shown = true;
         Anim.in(root);
         refresh();
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = newParams();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -79,6 +117,7 @@ final class SettingsWindow {
     }
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         android.widget.ScrollView sv = new android.widget.ScrollView(ctx);
         Bg.apply(ctx, sv, dp(16), round(Ui.bgAlpha(), dp(16), 1, Ui.stroke()));
         LinearLayout content = new LinearLayout(ctx);
@@ -92,7 +131,7 @@ final class SettingsWindow {
         TextView title = new TextView(ctx);
         title.setText("设置");
         title.setTextColor(Ui.text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 16));
         title.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView close = chip("×");
@@ -245,7 +284,7 @@ final class SettingsWindow {
         TextView mcp = new TextView(ctx);
         mcp.setText(McpServer.url(ctx));
         mcp.setTextColor(Ui.accentText());
-        mcp.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        mcp.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         mcp.setPadding(dp(2), dp(2), 0, dp(6));
         mcp.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -260,14 +299,14 @@ final class SettingsWindow {
         TextView author = new TextView(ctx);
         author.setText("作者：相望x60");
         author.setTextColor(Ui.text());
-        author.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        author.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         author.setPadding(dp(2), 0, 0, dp(2));
         content.addView(author);
 
         TextView link = new TextView(ctx);
         link.setText("B站：https://b23.tv/Jn3QjjC");
         link.setTextColor(Ui.accentText());
-        link.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        link.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         link.setPadding(dp(2), dp(2), 0, dp(2));
         link.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -287,7 +326,7 @@ final class SettingsWindow {
 
         status = new TextView(ctx);
         status.setTextColor(Ui.dim());
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         status.setPadding(0, dp(6), 0, 0);
         content.addView(status);
             sv.addView(content);
@@ -319,7 +358,7 @@ final class SettingsWindow {
             TextView name = new TextView(ctx);
             name.setText((i + 1) + ". " + MENU_NAMES[Math.max(0, Math.min(MENU_NAMES.length - 1, idx))]);
             name.setTextColor(Ui.text());
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 13));
             row.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
             TextView up = chip("↑");
             up.setOnClickListener(new View.OnClickListener() {
@@ -415,7 +454,7 @@ final class SettingsWindow {
         TextView v = new TextView(ctx);
         v.setText(text);
         v.setTextColor(Ui.dim());
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         v.setPadding(dp(2), dp(10), 0, dp(4));
         return v;
     }
@@ -424,7 +463,7 @@ final class SettingsWindow {
         FitTextView v = new FitTextView(ctx);
         v.setText(text);
         v.setTextColor(Ui.text());
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(9), dp(6), dp(9), dp(6));
         v.setBackground(round(Ui.chip(), dp(16), 1, Ui.stroke()));
@@ -444,6 +483,6 @@ final class SettingsWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 }

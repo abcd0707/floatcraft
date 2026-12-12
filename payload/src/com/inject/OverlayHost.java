@@ -52,6 +52,11 @@ final class OverlayHost {
         sHandler = new Handler(Looper.getMainLooper());
         sCfg = Config.read(sApp);
         BoSettings.load(sApp);
+        Ui.initDensity(sApp);
+        sCurrentLand = isLandscape();
+        sLandInit = true;
+        registerRotationHandler();
+        startSizeWatch();
         Log.i(TAG, "start mode=" + sCfg.mode + " canDraw=" + canDraw(sApp));
 
         registerLifecycle();
@@ -255,6 +260,98 @@ final class OverlayHost {
     }
 
     /** 点悬浮球：先弹出工具列表。 */
+    private static boolean sRotationRegistered;
+    private static Runnable sSizeWatch;
+    private static android.os.Handler sSizeHandler;
+    private static int sLastW = -1, sLastH = -1;
+    private static boolean sLastLand;
+    private static volatile boolean sCurrentLand;
+    private static volatile boolean sLandInit;
+
+    private static void startSizeWatch() {
+        if (sSizeWatch != null) return;
+        sSizeHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        sSizeWatch = new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    android.util.DisplayMetrics m = Ui.realMetrics(sApp);
+                    boolean land = isLandscape();
+                    if (sLastW < 0 || m.widthPixels != sLastW || m.heightPixels != sLastH
+                            || land != sLastLand) {
+                        sLastW = m.widthPixels;
+                        sLastH = m.heightPixels;
+                        sLastLand = land;
+                        relayoutAll();
+                    }
+                } catch (Throwable ignore) {
+                }
+                sSizeHandler.postDelayed(this, 800);
+            }
+        };
+        sSizeHandler.post(sSizeWatch);
+    }
+
+    private static void registerRotationHandler() {
+        if (sRotationRegistered || sApp == null) return;
+        sRotationRegistered = true;
+        try {
+            sApp.registerComponentCallbacks(new android.content.ComponentCallbacks2() {
+                @Override
+                public void onConfigurationChanged(android.content.res.Configuration cfg) {
+                    try {
+                        sCurrentLand = cfg.orientation
+                                == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+                        sLandInit = true;
+                    } catch (Throwable ignore) {
+                    }
+                    relayoutAll();
+                }
+
+                @Override
+                public void onLowMemory() {
+                }
+
+                @Override
+                public void onTrimMemory(int level) {
+                }
+            });
+        } catch (Throwable t) {
+            Log.i(TAG, "register rotation: " + t);
+        }
+    }
+
+    private static void relayoutAll() {
+        try {
+            if (sTool != null) sTool.rebuild();
+            if (sImage != null) sImage.rebuild();
+            if (sNet != null) sNet.rebuild();
+            if (sFiles != null) sFiles.rebuild();
+            if (sSettings != null) sSettings.rebuild();
+            if (sSpeed != null) sSpeed.rebuild();
+            if (sMenu != null) sMenu.rebuild();
+            if (sPanel != null) sPanel.relayout();
+        } catch (Throwable t) {
+            Log.i(TAG, "relayoutAll: " + t);
+        }
+    }
+
+    static boolean isLandscape() {
+        return Ui.rawLandscape(sApp);
+    }
+
+    static String dumpWindows() {
+        StringBuilder sb = new StringBuilder();
+        if (sTool != null) sb.append(sTool.dumpInfo()).append('\n');
+        if (sImage != null) sb.append(sImage.dumpInfo()).append('\n');
+        if (sNet != null) sb.append(sNet.dumpInfo()).append('\n');
+        if (sFiles != null) sb.append(sFiles.dumpInfo()).append('\n');
+        if (sSettings != null) sb.append(sSettings.dumpInfo()).append('\n');
+        if (sSpeed != null) sb.append(sSpeed.dumpInfo()).append('\n');
+        if (sMenu != null) sb.append(sMenu.dumpInfo()).append('\n');
+        return sb.toString();
+    }
+
     static void openMenu() {
         try {
             if (sMenu == null) sMenu = new ToolMenuWindow(sApp);

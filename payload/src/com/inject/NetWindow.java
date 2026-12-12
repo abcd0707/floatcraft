@@ -36,6 +36,7 @@ final class NetWindow {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private LinearLayout listParent;
     private LinearLayout root;
     private ListView list;
@@ -55,8 +56,26 @@ final class NetWindow {
         return shown;
     }
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         lp = newParams();
@@ -64,6 +83,25 @@ final class NetWindow {
         shown = true;
         Anim.in(root);
         refresh();
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = newParams();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -94,6 +132,7 @@ final class NetWindow {
     }
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         Layout2 l2 = new Layout2(ctx, Ui.landscape(ctx));
         root = l2.root;
         LinearLayout content = l2.controls;
@@ -108,7 +147,7 @@ final class NetWindow {
         TextView title = new TextView(ctx);
         title.setText("网络请求");
         title.setTextColor(Ui.text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 15));
         title.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
@@ -166,7 +205,7 @@ final class NetWindow {
 
         status = new TextView(ctx);
         status.setTextColor(Ui.accentText());
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         status.setPadding(dp(2), dp(2), 0, dp(4));
         content.addView(status);
 
@@ -188,7 +227,7 @@ final class NetWindow {
         detail.setVisibility(View.GONE);
         detailText = new TextView(ctx);
         detailText.setTextColor(Ui.text());
-        detailText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        detailText.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         detailText.setTypeface(Typeface.MONOSPACE);
         detailText.setPadding(dp(6), dp(6), dp(6), dp(6));
         detail.addView(detailText);
@@ -210,7 +249,7 @@ final class NetWindow {
         FitTextView v = new FitTextView(ctx);
         v.setText(text);
         v.setTextColor(Ui.text());
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(10), dp(6), dp(10), dp(6));
         v.setBackground(round(Ui.chip(), dp(16), 0, 0));
@@ -230,7 +269,7 @@ final class NetWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 
     private void refresh() {
@@ -290,12 +329,12 @@ final class NetWindow {
                 row.setOrientation(LinearLayout.VERTICAL);
                 row.setPadding(dp(8), dp(7), dp(8), dp(7));
                 TextView title = new TextView(ctx);
-                title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
                 title.setTextColor(Ui.text());
                 title.setTypeface(Typeface.MONOSPACE);
                 row.addView(title);
                 TextView sub = new TextView(ctx);
-                sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+                sub.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 10));
                 sub.setTextColor(Ui.dim());
                 row.addView(sub);
                 row.setTag(new Object[]{title, sub});

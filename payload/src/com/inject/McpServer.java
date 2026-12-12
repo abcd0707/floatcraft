@@ -323,6 +323,7 @@ public final class McpServer {
                 {"string_search", "内存搜索字符串：text, limit"},
                 {"crash_log", "已捕获的未处理异常堆栈"},
                 {"net_clear", "清空网络请求记录"},
+                {"window_info", "当前悬浮窗的实际宽高/位置/屏幕尺寸/方向"},
                 {"speed_set", "设置时间倍率：rate（0.25~8）"},
                 {"speed_get", "查看当前时间倍率"},
         };
@@ -503,6 +504,21 @@ public final class McpServer {
                 synchronized (crashes) {
                     return crashes.isEmpty() ? "(none)" : String.join("\n---\n", crashes);
                 }
+            }
+            if (name.equals("window_info")) {
+                StringBuilder sb = new StringBuilder();
+                android.util.DisplayMetrics m = Ui.realMetrics(app);
+                sb.append("screen=").append(m.widthPixels).append('x').append(m.heightPixels)
+                        .append(" density=").append(m.density)
+                        .append(" base=").append(Ui.density())
+                        .append(" land=").append(Ui.landscape(app))
+                        .append(" cached=").append(OverlayHost.isLandscape())
+                        .append(" actLand=").append(OverlayHost.currentActivity() != null
+                                && OverlayHost.currentActivity().getResources().getConfiguration().orientation
+                                == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+                        .append('\n');
+                sb.append(OverlayHost.dumpWindows());
+                return sb.toString();
             }
             if (name.equals("speed_set")) {
                 double r = args == null ? 1.0 : args.optDouble("rate", 1.0);

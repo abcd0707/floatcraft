@@ -36,6 +36,7 @@ final class ImageWindow {
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private LinearLayout listParent;
     private LinearLayout root;
     private GridView grid;
@@ -59,8 +60,26 @@ final class ImageWindow {
         return shown;
     }
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         lp = newParams();
@@ -69,6 +88,25 @@ final class ImageWindow {
         Anim.in(root);
         if (shots.isEmpty()) startScan();
         else refresh();
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = newParams();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -103,6 +141,7 @@ final class ImageWindow {
     /* ---------------- 界面 ---------------- */
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         Layout2 l2 = new Layout2(ctx, Ui.landscape(ctx));
         root = l2.root;
         LinearLayout content = l2.controls;
@@ -117,7 +156,7 @@ final class ImageWindow {
         TextView title = new TextView(ctx);
         title.setText("内存图片");
         title.setTextColor(Ui.text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 15));
         title.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
@@ -193,7 +232,7 @@ final class ImageWindow {
         status = new TextView(ctx);
         status.setText("准备扫描…");
         status.setTextColor(Ui.dim());
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         status.setPadding(dp(2), dp(2), 0, dp(4));
         content.addView(status);
 
@@ -261,7 +300,7 @@ final class ImageWindow {
         FitTextView v = new FitTextView(ctx);
         v.setText(text);
         v.setTextColor(Ui.text());
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        v.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         v.setGravity(Gravity.CENTER);
         v.setPadding(dp(10), dp(6), dp(10), dp(6));
         v.setBackground(round(Ui.chip(), dp(16), 0, 0));
@@ -281,7 +320,7 @@ final class ImageWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 
     private void showPreview(ImageScanner.Shot s) {
@@ -300,7 +339,7 @@ final class ImageWindow {
         android.widget.TextView tv = new android.widget.TextView(ctx);
         tv.setText(sb.toString());
         tv.setTextColor(Ui.text());
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
         tv.setPadding(dp(6), dp(6), dp(6), dp(6));
         tv.setBackgroundColor(Ui.panel());

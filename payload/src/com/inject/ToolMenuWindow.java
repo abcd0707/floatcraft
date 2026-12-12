@@ -28,6 +28,7 @@ final class ToolMenuWindow {
     private final Context ctx;
     private final WindowManager wm;
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private FrameLayout root;
     private boolean shown;
 
@@ -40,14 +41,51 @@ final class ToolMenuWindow {
         return shown;
     }
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         lp = newParams();
         wm.addView(root, lp);
         shown = true;
         Anim.in(root);
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = newParams();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -76,6 +114,7 @@ final class ToolMenuWindow {
     }
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         root = new FrameLayout(ctx);
         root.setBackgroundColor(Ui.light() ? 0x33000000 : 0x66000000);
         root.setOnClickListener(new View.OnClickListener() {
@@ -99,7 +138,7 @@ final class ToolMenuWindow {
         TextView title = new TextView(ctx);
         title.setText("工具");
         title.setTextColor(Ui.dim());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 12));
         title.setPadding(dp(4), 0, 0, dp(8));
         card.addView(title);
 
@@ -210,7 +249,7 @@ final class ToolMenuWindow {
             TextView fb = new TextView(ctx);
             fb.setText(String.valueOf(fallback));
             fb.setTextColor(Color.WHITE);
-            fb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            fb.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 18));
             fb.setTypeface(Typeface.DEFAULT_BOLD);
             fb.setGravity(Gravity.CENTER);
             fb.setBackground(round(tint, dp(10), 0, 0));
@@ -224,20 +263,20 @@ final class ToolMenuWindow {
         TextView t = new TextView(ctx);
         t.setText(name);
         t.setTextColor(Ui.text());
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 15));
         t.setTypeface(Typeface.DEFAULT_BOLD);
         texts.addView(t);
         TextView d = new TextView(ctx);
         d.setText(desc);
         d.setTextColor(Ui.dim());
-        d.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        d.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         texts.addView(d);
         row.addView(texts, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
 
         TextView arrow = new TextView(ctx);
         arrow.setText("›");
         arrow.setTextColor(Ui.dim());
-        arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
+        arrow.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 20));
         row.addView(arrow);
         return row;
     }
@@ -269,6 +308,6 @@ final class ToolMenuWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 }

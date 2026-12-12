@@ -25,6 +25,7 @@ final class SpeedWindow {
     private final WindowManager wm;
     private final Handler ui = new Handler(Looper.getMainLooper());
     private WindowManager.LayoutParams lp;
+    private boolean builtLand;
     private LinearLayout root;
     private boolean shown;
     private TextView status;
@@ -44,8 +45,26 @@ final class SpeedWindow {
         return shown;
     }
 
+    /** 旋转后重建内容（两列/单列布局在 build 时决定） */
+    void rebuild() {
+        if (!shown) return;
+        try {
+            wm.removeView(root);
+        } catch (Throwable ignore) {
+        }
+        shown = false;
+        root = null;
+        build();
+        show();
+    }
+
+
     void show() {
         if (shown) return;
+        if (root != null && builtLand != Ui.landscape(ctx)) {
+            try { wm.removeView(root); } catch (Throwable ignore) { }
+            root = null;
+        }
         if (!OverlayHost.canDraw(ctx)) return;
         if (root == null) build();
         if (!sAppliedInitial) {
@@ -77,6 +96,25 @@ final class SpeedWindow {
         };
         ui.post(tick);
         refresh();
+    }
+
+    String dumpInfo() {
+        if (lp == null) return getClass().getSimpleName() + ":not shown";
+        return getClass().getSimpleName() + ":" + lp.width + "x" + lp.height
+                + " @" + lp.x + "," + lp.y;
+    }
+
+    void relayout() {
+        if (!shown || root == null || lp == null) return;
+        try {
+            WindowManager.LayoutParams np = params();
+            lp.width = np.width;
+            lp.height = np.height;
+            lp.x = np.x;
+            lp.y = np.y;
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
     }
 
     void hide() {
@@ -112,6 +150,7 @@ final class SpeedWindow {
     }
 
     private void build() {
+        builtLand = Ui.landscape(ctx);
         root = new LinearLayout(ctx);
         root.setOrientation(LinearLayout.VERTICAL);
         Bg.apply(ctx, root, dp(16), round(Ui.bgAlpha(), dp(16), 1, Ui.stroke()));
@@ -123,7 +162,7 @@ final class SpeedWindow {
         TextView title = new TextView(ctx);
         title.setText("时间变速（测试）");
         title.setTextColor(Ui.text());
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 16));
         title.setTypeface(Typeface.DEFAULT_BOLD);
         head.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         TextView close = chip("×");
@@ -167,7 +206,7 @@ final class SpeedWindow {
 
         bigRate = new TextView(ctx);
         bigRate.setTextColor(Ui.accentText());
-        bigRate.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
+        bigRate.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 34));
         bigRate.setTypeface(Typeface.DEFAULT_BOLD);
         bigRate.setGravity(Gravity.CENTER);
         bigRate.setPadding(0, dp(14), 0, dp(6));
@@ -175,7 +214,7 @@ final class SpeedWindow {
 
         counter = new TextView(ctx);
         counter.setTextColor(Ui.text());
-        counter.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        counter.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 14));
         counter.setTypeface(Typeface.MONOSPACE);
         counter.setGravity(Gravity.CENTER);
         counter.setPadding(0, dp(2), 0, dp(12));
@@ -241,7 +280,7 @@ final class SpeedWindow {
 
         status = new TextView(ctx);
         status.setTextColor(Ui.dim());
-        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        status.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
         status.setPadding(0, dp(10), 0, 0);
         root.addView(status);
     }
@@ -294,6 +333,6 @@ final class SpeedWindow {
     }
 
     private int dp(int v) {
-        return (int) (v * ctx.getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.dpPx(ctx, v);
     }
 }

@@ -1,7 +1,23 @@
 package com.inject;
 
+import android.os.Build;
+
 /** 统一的界面配色（跟随设置里的深色/亮色）。 */
 final class Ui {
+
+    /** App 启动时锁定 density：横竖屏切换后系统可能缩放 Resources density，导致所有 dp 一起变大 */
+    private static volatile float BASE_DENSITY = -1f;
+
+    static void initDensity(android.content.Context c) {
+        if (BASE_DENSITY <= 0) {
+            float d = c.getResources().getDisplayMetrics().density;
+            BASE_DENSITY = d > 0 ? d : 1f;
+        }
+    }
+
+    static float density() {
+        return BASE_DENSITY > 0 ? BASE_DENSITY : 1f;
+    }
     private Ui() {
     }
 
@@ -21,52 +37,69 @@ final class Ui {
     static int accentText() { return light() ? 0xFF1D4ED8 : 0xFF7FB7FF; }
 
     static int dpPx(android.content.Context c, int dp) {
-        return (int) (dp * c.getResources().getDisplayMetrics().density + 0.5f);
+        if (BASE_DENSITY <= 0) initDensity(c);
+        return (int) (dp * BASE_DENSITY + 0.5f);
+    }
+
+    /** 实时屏幕尺寸：Application context 的 Resources 不随旋转更新，必须用 WindowManager */
+    static android.util.DisplayMetrics realMetrics(android.content.Context c) {
+        android.util.DisplayMetrics m = new android.util.DisplayMetrics();
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager)
+                    c.getSystemService(android.content.Context.WINDOW_SERVICE);
+            if (wm != null) {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    android.graphics.Rect bounds = wm.getCurrentWindowMetrics().getBounds();
+                    m.widthPixels = bounds.width();
+                    m.heightPixels = bounds.height();
+                    m.density = c.getResources().getDisplayMetrics().density;
+                    m.densityDpi = c.getResources().getDisplayMetrics().densityDpi;
+                } else {
+                    wm.getDefaultDisplay().getMetrics(m);
+                }
+                if (m.widthPixels > 0 && m.heightPixels > 0) return m;
+            }
+        } catch (Throwable ignore) {
+        }
+        return c.getResources().getDisplayMetrics();
+    }
+
+    static boolean rawLandscape(android.content.Context c) {
+        try {
+            android.view.WindowManager wm = (android.view.WindowManager)
+                    c.getSystemService(android.content.Context.WINDOW_SERVICE);
+            if (wm != null) {
+                android.view.Display d = wm.getDefaultDisplay();
+                int rot = d.getRotation();
+                return rot == android.view.Surface.ROTATION_90
+                        || rot == android.view.Surface.ROTATION_270;
+            }
+        } catch (Throwable ignore) {
+        }
+        android.util.DisplayMetrics m = realMetrics(c);
+        return m.widthPixels > m.heightPixels;
     }
 
     static boolean landscape(android.content.Context c) {
-        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
-        return m.widthPixels > m.heightPixels;
+        return OverlayHost.isLandscape();
     }
 
     /** 面板宽高：竖屏按比例；横屏用更宽的窗口（两列布局） */
     private static int[] panelSize(android.content.Context c) {
-        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
-        int shortSide = Math.min(m.widthPixels, m.heightPixels);
-        int longSide = Math.max(m.widthPixels, m.heightPixels);
-        int status = statusBar(c);
-        if (m.widthPixels > m.heightPixels) {
-            // 横屏：两列布局，宽度取 62% 屏宽（上限 720dp），高度用可用高
-            int w = (int) Math.min(m.widthPixels * 0.62f, dpPx(c, 720));
-            w = Math.max(dpPx(c, 360), w);
-            int h = Math.max(dpPx(c, 220), m.heightPixels - status - dpPx(c, 24));
-            return new int[]{Math.min(w, m.widthPixels - dpPx(c, 16)), h};
-        }
-
-        // 竖屏基准：宽 = 短边 - 16dp，高 = 长边 - 状态栏 - 90dp（上限 620dp）
-        int baseW = shortSide - dpPx(c, 16);
-        int baseH = Math.min(longSide - status - dpPx(c, 90), dpPx(c, 620));
-        if (baseW <= 0 || baseH <= 0) {
-            return new int[]{dpPx(c, 320), dpPx(c, 480)};
-        }
-        float ratio = baseH / (float) baseW;
-
-        // 当前屏幕可用高度（横屏时 m.heightPixels 就是短边）
-        int availH = m.heightPixels - status - dpPx(c, 30);
-        int availW = m.widthPixels - dpPx(c, 16);
-        int w;
-        int h;
-        if (availH >= baseH) {
-            w = baseW;
-            h = baseH;
+        // 固定 dp + 屏幕占比双保险：任何情况下都不超过屏幕 62%
+        android.util.DisplayMetrics m = realMetrics(c);
+        int w, h;
+        if (landscape(c)) {
+            w = dpPx(c, 400);
+            h = dpPx(c, 340);
         } else {
-            h = Math.max(dpPx(c, 200), availH);
-            w = (int) (h / ratio);
+            w = dpPx(c, 300);
+            h = dpPx(c, 460);
         }
-        if (w > availW) {
-            w = availW;
-            h = (int) (w * ratio);
-        }
+        int maxW = (int) (m.widthPixels * 0.62f);
+        int maxH = (int) (m.heightPixels * 0.62f);
+        if (w > maxW) w = maxW;
+        if (h > maxH) h = maxH;
         return new int[]{Math.max(dpPx(c, 200), w), Math.max(dpPx(c, 200), h)};
     }
 
