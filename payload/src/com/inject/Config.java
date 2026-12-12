@@ -22,6 +22,8 @@ final class Config {
     int y = 220;
     int mode = MODE_SYSTEM;
     boolean net;
+    boolean time;
+    double speed = 1.0;
 
     static Config read(Context ctx) {
         Config c = new Config();
@@ -41,6 +43,8 @@ final class Config {
             c.y = o.optInt("y", c.y);
             c.mode = "app".equals(o.optString("mode", "system")) ? MODE_IN_APP : MODE_SYSTEM;
             c.net = "1".equals(o.optString("net", "0"));
+            c.time = "1".equals(o.optString("time", "0"));
+            c.speed = o.optDouble("speed", 1.0);
         } catch (Throwable t) {
             Log.i("BOInject", "config fallback: " + t);
         } finally {

@@ -152,6 +152,16 @@ final class ToolMenuWindow {
                                 OverlayHost.openFiles();
                             }
                         });
+            case 4:
+                if (!Config.read(ctx).time) return null;
+                return entry("bo_icon_speed.png", "变速（测试）", "时间倍率 0.25x ~ 8x", 0xFF06B6D4, 'T',
+                        new Runnable() {
+                            @Override
+                            public void run() {
+                                OverlayHost.closeMenu();
+                                OverlayHost.openSpeed();
+                            }
+                        });
             case 3:
                 if (!Config.read(ctx).net) return null;
                 return entry("bo_icon_net.png", "网络监听", "查看请求网址、请求体与响应", 0xFF10B981, 'N',

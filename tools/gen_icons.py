@@ -193,6 +193,35 @@ def ball_icon(c1, c2, ring):
     return downsample(px)
 
 
+def speed_icon():
+    c1, c2 = (6, 182, 212), (14, 116, 245)
+    px = []
+    for y in range(RH):
+        for x in range(RW):
+            t = y / RH
+            rr, gg, bb = lerp(c1, c2, t)
+            a = rounded_rect_mask(x, y, RW, RH, 26 * SS)
+            ink = 0.0
+            cx, cy = RW / 2, RH / 2
+            # 两个三角：快进
+            for k in (-1, 1):
+                tx = cx + k * 12 * SS
+                path = [(tx - 7 * SS, cy - 12 * SS), (tx + 8 * SS, cy), (tx - 7 * SS, cy + 12 * SS)]
+                # 点在三角形内（简化：用重心）
+                v0 = (path[1][0]-path[0][0], path[1][1]-path[0][1])
+                v1 = (path[2][0]-path[0][0], path[2][1]-path[0][1])
+                px0, py0 = x - path[0][0], y - path[0][1]
+                d = v0[0]*v1[1]-v0[1]*v1[0]
+                if abs(d) > 0:
+                    u = (px0*v1[1]-py0*v1[0])/d
+                    v = (v0[0]*py0-v0[1]*px0)/d
+                    if u >= 0 and v >= 0 and u+v <= 1:
+                        ink = 1.0
+            r = int(rr*(1-ink)+255*ink); g = int(gg*(1-ink)+255*ink); b = int(bb*(1-ink)+255*ink)
+            px.append((r,g,b,int(255*a)))
+    return downsample(px)
+
+
 def downsample(px):
     out = []
     for y in range(H):
@@ -214,6 +243,7 @@ if __name__ == '__main__':
     write_rgba(os.path.join(dst, 'icon_img.png'), img_icon(), W, H)
     write_rgba(os.path.join(dst, 'icon_net.png'), net_icon(), W, H)
     write_rgba(os.path.join(dst, 'icon_file.png'), file_icon(), W, H)
+    write_rgba(os.path.join(dst, 'icon_speed.png'), speed_icon(), W, H)
     write_rgba(os.path.join(dst, 'ball_blue.png'), ball_icon((56,130,246),(124,92,255),(255,77,77)), W, H)
     write_rgba(os.path.join(dst, 'ball_green.png'), ball_icon((16,185,129),(59,130,246),(255,214,102)), W, H)
     write_rgba(os.path.join(dst, 'ball_pink.png'), ball_icon((236,72,153),(245,158,11),(255,255,255)), W, H)

@@ -355,6 +355,29 @@ final class SettingsWindow {
         style((ViewGroup) root, prefix, value);
     }
 
+    private void styleGroupD(View root, String prefix, double value) {
+        styleD((ViewGroup) root, prefix, value);
+    }
+
+    private void styleD(ViewGroup g, String prefix, double value) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c instanceof ViewGroup) {
+                styleD((ViewGroup) c, prefix, value);
+                continue;
+            }
+            if (!(c instanceof TextView)) continue;
+            TextView tv = (TextView) c;
+            Object tag = tv.getTag();
+            if (!(tag instanceof String)) continue;
+            String t = (String) tag;
+            if (!t.startsWith(prefix + ":")) continue;
+            boolean sel = t.equals(prefix + ":" + value);
+            tv.setBackground(round(sel ? 0x333B82F6 : Ui.chip(), dp(16), 1, sel ? 0xFF3B82F6 : Ui.stroke()));
+            tv.setTextColor(sel ? Ui.text() : Ui.dim());
+        }
+    }
+
     private void style(ViewGroup g, String prefix, int value) {
         for (int i = 0; i < g.getChildCount(); i++) {
             View c = g.getChildAt(i);

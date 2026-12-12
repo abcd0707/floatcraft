@@ -15,7 +15,8 @@ final class BoSettings {
     static int alpha = 100;          // 30..100
     static boolean rememberPos = true;
     static int theme = 0;            // 0=深色 1=亮色
-    static int[] order = {0, 1, 2, 3}; // 0=内存 1=图片 2=文件 3=网络
+    static int[] order = {0, 1, 2, 3, 4};
+    static double speed = 1.0; // 0=内存 1=图片 2=文件 3=网络
     static int posX = -1;
     static int posY = -1;
 
@@ -47,14 +48,16 @@ final class BoSettings {
             posX = o.optInt("x", posX);
             posY = o.optInt("y", posY);
             String ord = o.optString("order", "");
-            if (ord.length() >= 7) {
+            if (ord.length() >= 9) {
                 String[] parts = ord.split(",");
-                if (parts.length == 4) {
-                    int[] arr = new int[4];
-                    for (int i = 0; i < 4; i++) arr[i] = Integer.parseInt(parts[i].trim());
+                if (parts.length >= 4) {
+                    int[] arr = new int[5];
+                    for (int i = 0; i < 5; i++) arr[i] = Integer.parseInt(parts[i].trim());
                     order = arr;
                 }
             }
+            speed = o.optDouble("speed", speed);
+            if (Double.isNaN(speed) || speed < 0.25 || speed > 8) speed = 1.0;
             if (sizeDp < 36) sizeDp = 36;
             if (sizeDp > 80) sizeDp = 80;
             if (alpha < 30) alpha = 30;
@@ -79,6 +82,7 @@ final class BoSettings {
                 sb.append(order[i]);
             }
             o.put("order", sb.toString());
+            o.put("speed", speed);
             FileWriter w = new FileWriter(file(ctx));
             try {
                 w.write(o.toString());

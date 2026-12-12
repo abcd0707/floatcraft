@@ -28,8 +28,8 @@ android {
         applicationId 'com.bo.injector'
         minSdk 26
         targetSdk 36
-        versionCode 11
-        versionName '1.9'
+        versionCode 19
+        versionName '3.2'
     }
 
     buildFeatures {

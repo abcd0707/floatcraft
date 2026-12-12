@@ -116,6 +116,14 @@ public final class Injector {
                               byte[] payloadDex, byte[] cfgJson, byte[] nativeLib,
                               byte[] nativeLib32, java.util.Map<String, byte[]> extraAssets,
                               boolean hookNetwork) throws IOException {
+        inject(src, outUnsigned, authority, payloadDex, cfgJson, nativeLib, nativeLib32,
+                extraAssets, hookNetwork, false);
+    }
+
+    public static void inject(File src, File outUnsigned, String authority,
+                              byte[] payloadDex, byte[] cfgJson, byte[] nativeLib,
+                              byte[] nativeLib32, java.util.Map<String, byte[]> extraAssets,
+                              boolean hookNetwork, boolean hookTime) throws IOException {
         ApkModule m = ApkModule.loadApkFile(src);
         try {
             m.setLoadDefaultFramework(false);
@@ -160,7 +168,8 @@ public final class Injector {
             }
 
             if (hookNetwork) {
-                patchDex(m, outUnsigned);
+                patchDex(m, outUnsigned, hookNetwork, hookTime);
+
             } else {
                 lastHookInfo = "网络监听：未开启";
             }
@@ -233,7 +242,7 @@ public final class Injector {
         }
     }
 
-    private static void patchDex(ApkModule m, File outUnsigned) {
+    private static void patchDex(ApkModule m, File outUnsigned, boolean hookNetwork, boolean hookTime) {
         int patched = 0;
         int tried = 0;
         StringBuilder dbg = new StringBuilder();
@@ -247,12 +256,26 @@ public final class Injector {
                 java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
                 src.write(bos);
                 byte[] bytes = bos.toByteArray();
-                byte[] out = DexHook.patch(bytes, tmpDir);
-                if (out == null) {
-                    dbg.append(name).append(":skip(").append(DexHook.debugInfo).append(");");
+                byte[] out = bytes;
+                if (hookTime) {
+                    byte[] t = TimePatch.patch(out, tmpDir);
+                    if (t != null) {
+                        out = t;
+                        dbg.append(name).append(":time(").append(TimePatch.debugInfo).append(");");
+                    }
+                }
+                if (hookNetwork) {
+                    byte[] n = DexHook.patch(out, tmpDir);
+                    if (n != null) {
+                        out = n;
+                        dbg.append(name).append(":net;");
+                    }
+                }
+                boolean did = out != bytes;
+                if (!did) {
+                    dbg.append(name).append(":skip;");
                     continue;
                 }
-                dbg.append(name).append(":ok;");
                 m.removeInputSource(name);
                 ByteInputSource rep = new ByteInputSource(out, name);
                 m.add(rep);
@@ -261,10 +284,8 @@ public final class Injector {
                 dbg.append(name).append(":err(").append(t).append(");");
             }
         }
-        lastHookInfo = (patched > 0
-                ? "网络监听：已挂钩 " + patched + " 个 dex"
-                : "网络监听：未挂钩（" + tried + " dex）")
-                + "｜" + dbg;
+        lastHookInfo = "Hook：net=" + hookNetwork + " time=" + hookTime
+                + " 改动 " + patched + "/" + tried + " dex｜" + dbg;
     }
 
     private static boolean hasAnyLib(ApkModule m, String dir) {

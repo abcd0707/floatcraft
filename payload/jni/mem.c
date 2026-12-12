@@ -1,4 +1,5 @@
 #include <jni.h>
+#include <time.h>
 #include <unistd.h>
 #include <sys/uio.h>
 #include <sys/syscall.h>
@@ -72,4 +73,12 @@ Java_com_inject_Mem_nativePid(JNIEnv *env, jclass clazz) {
     (void) env;
     (void) clazz;
     return (jint) getpid();
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_inject_Mem_nativeWallTime(JNIEnv *env, jclass c) {
+    (void) env; (void) c;
+    struct timespec ts;
+    clock_gettime(CLOCK_REALTIME, &ts);
+    return (jlong) ts.tv_sec * 1000LL + (jlong) (ts.tv_nsec / 1000000);
 }

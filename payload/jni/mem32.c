@@ -1,4 +1,5 @@
 #include <jni.h>
+struct timeval { long tv_sec; long tv_usec; };
 
 /* 32 位（armv7）版本：不链接 libc，只用内联 svc 直接发系统调用。
  * 好处：不需要 arm 的 libc.so / libclang_rt.builtins，-nostdlib 就能编出来。 */
@@ -68,4 +69,14 @@ Java_com_inject_Mem_nativePid(JNIEnv *env, jclass c) {
     (void) env;
     (void) c;
     return (jint) pid();
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_inject_Mem_nativeWallTime(JNIEnv *env, jclass c) {
+    (void) env; (void) c;
+    struct timeval tv;
+    /* sys_gettimeofday on ARM EABI = 78 */
+    long r = sc(78, (long) &tv, 0, 0, 0, 0, 0);
+    if (r != 0) return 0;
+    return (jlong) tv.tv_sec * 1000LL + (jlong) (tv.tv_usec / 1000);
 }

@@ -35,6 +35,9 @@ final class Mem {
 
     static native int nativeWrite(long addr, byte[] src, int off, int len);
 
+    /** 真实墙钟（不经过 Java 层，避免被变速 hook） */
+    static native long nativeWallTime();
+
     /** 可写内存区间（/proc/self/maps 里 rw 的段），跳过栈/显存等无意义区域。 */
     static List<long[]> ranges() {
         final List<long[]> out = new ArrayList<>();

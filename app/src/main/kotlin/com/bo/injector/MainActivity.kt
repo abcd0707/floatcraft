@@ -148,6 +148,8 @@ private fun Screen() {
     var colorIdx by remember { mutableStateOf(0) }
     var mode by remember { mutableStateOf(0) } // 0=系统悬浮 1=仅应用内
     var hookNet by remember { mutableStateOf(false) }
+    var hookTime by remember { mutableStateOf(false) }
+    var defaultSpeed by remember { mutableStateOf(1f) }
     var ballIdx by remember { mutableStateOf(0) }   // 0=默认 1/2/3=预设 4=自选
     var customBall by remember { mutableStateOf<ByteArray?>(null) }
     var bgIdx by remember { mutableStateOf(0) }     // 0=默认无背景 1=自选图片
@@ -203,6 +205,7 @@ private fun Screen() {
                         "assets/bo_icon_img.png" to readAsset(ctx, "icon_img.png"),
                         "assets/bo_icon_net.png" to readAsset(ctx, "icon_net.png"),
                         "assets/bo_icon_file.png" to readAsset(ctx, "icon_file.png"),
+                        "assets/bo_icon_speed.png" to readAsset(ctx, "icon_speed.png"),
                     )
                     val ball: ByteArray? = when (ballIdx) {
                         1 -> readAsset(ctx, "ball_blue.png")
@@ -221,6 +224,8 @@ private fun Screen() {
                     put("color", presets[colorIdx].first)
                     put("mode", if (mode == 0) "system" else "app")
                     put("net", if (hookNet) "1" else "0")
+                    put("time", if (hookTime) "1" else "0")
+                    put("speed", defaultSpeed.toDouble())
                     put("size", 56)
                     put("x", 16)
                     put("y", 220)
@@ -228,7 +233,7 @@ private fun Screen() {
 
                 var saved: String? = null
                 withContext(Dispatchers.IO) {
-                    Injector.inject(src, unsigned, Injector.newAuthority(i.pkg ?: "app"), payload, cfg, nativeLib, nativeLib32, icons, hookNet)
+                    Injector.inject(src, unsigned, Injector.newAuthority(i.pkg ?: "app"), payload, cfg, nativeLib, nativeLib32, icons, hookNet, hookTime)
                     val key = loadKey(ctx)
                     val cert = loadCert(ctx)
                     Signer.sign(unsigned, signed, key, cert, i.minSdk)
@@ -445,6 +450,27 @@ private fun Screen() {
                     else "关闭：不改 dex，最稳；需要抓请求时再打开",
                     color = TextDim, fontSize = 11.sp
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Checkbox(
+                        checked = hookTime,
+                        onCheckedChange = { hookTime = it },
+                    )
+                    Text("注入时间变速（测试）", color = TextMain, fontSize = 13.sp)
+                }
+                Text(
+                    if (hookTime) "改写 Handler.postDelayed 调用；注入后可在「变速（测试）」工具里无极调节倍率"
+                    else "关闭：时间函数保持原样",
+                    color = TextDim, fontSize = 11.sp
+                )
+                if (hookTime) {
+                    Text("默认倍率：${String.format("%.2f", defaultSpeed)}x", color = TextDim, fontSize = 12.sp)
+                    androidx.compose.material3.Slider(
+                        value = defaultSpeed,
+                        onValueChange = { defaultSpeed = it },
+                        valueRange = 0.25f..8f,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))

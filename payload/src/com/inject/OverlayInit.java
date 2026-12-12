@@ -13,6 +13,20 @@ import android.util.Log;
 public class OverlayInit extends ContentProvider {
     private static final String TAG = "BOInject";
 
+    /** 由 Application.onCreate hook 调用（无需新增 provider） */
+    public static void install(Object app) {
+        try {
+            android.content.Context ctx = app instanceof android.content.Context
+                    ? (android.content.Context) app : null;
+            if (ctx != null) {
+                OverlayHost.start(ctx);
+                McpServer.start(ctx);
+            }
+        } catch (Throwable t) {
+            android.util.Log.e("BOInject", "install failed", t);
+        }
+    }
+
     @Override
     public boolean onCreate() {
         try {

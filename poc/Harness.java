@@ -27,17 +27,23 @@ public class Harness {
         byte[] so = Files.readAllBytes(new File("app/src/main/assets/libbomem.so").toPath());
         byte[] so32 = Files.readAllBytes(new File("app/src/main/assets/libbomem-v7.so").toPath());
         boolean hookArg = args.length > 5 && args[5].equals("hook");
+        boolean hookTimeArg = args.length > 6 && args[6].equals("time");
         java.util.Map<String, byte[]> extras = new java.util.LinkedHashMap<String, byte[]>();
+        
+        
         extras.put("assets/bo_icon_mem.png", Files.readAllBytes(new File("app/src/main/assets/icon_mem.png").toPath()));
         extras.put("assets/bo_icon_img.png", Files.readAllBytes(new File("app/src/main/assets/icon_img.png").toPath()));
         extras.put("assets/bo_icon_net.png", Files.readAllBytes(new File("app/src/main/assets/icon_net.png").toPath()));
         extras.put("assets/bo_icon_file.png", Files.readAllBytes(new File("app/src/main/assets/icon_file.png").toPath()));
+        extras.put("assets/bo_icon_speed.png", Files.readAllBytes(new File("app/src/main/assets/icon_speed.png").toPath()));
         extras.put("assets/bo_ball.png", Files.readAllBytes(new File("app/src/main/assets/ball_blue.png").toPath()));
         if (args.length > 5 && args[5].equals("bg")) {
             extras.put("assets/bo_bg.png", Files.readAllBytes(new File("app/src/main/assets/bg_sample.png").toPath()));
         }
         Injector.inject(src, unsigned, Injector.newAuthority(info.pkg),
-                Files.readAllBytes(dex.toPath()), Files.readAllBytes(json.toPath()), so, so32, extras, hookArg);
+                Files.readAllBytes(dex.toPath()),
+                Files.readAllBytes(json.toPath()), so, so32, extras, hookArg, hookTimeArg);
+
 
         PrivateKey key = KeyFactory.getInstance("RSA")
                 .generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(new File("app/assets/signer.pk8").toPath())));

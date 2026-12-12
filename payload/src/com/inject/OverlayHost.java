@@ -38,6 +38,7 @@ final class OverlayHost {
     private static NetWindow sNet;
     private static FileWindow sFiles;
     private static SettingsWindow sSettings;
+    private static SpeedWindow sSpeed;
     private static ToolMenuWindow sMenu;
     private static java.lang.ref.WeakReference<android.app.Activity> sActivity;
 
@@ -177,6 +178,7 @@ final class OverlayHost {
         if (sNet != null && sNet.isShown()) return;
         if (sFiles != null && sFiles.isShown()) return;
         if (sSettings != null && sSettings.isShown()) return;
+        if (sSpeed != null && sSpeed.isShown()) return;
         if (sCfg.mode == Config.MODE_IN_APP && !sAppVisible) return;
         if (sPanel != null && sPanel.isShown()) return;
         if (!canDraw(sApp)) {
@@ -263,6 +265,25 @@ final class OverlayHost {
         }
     }
 
+    static void openSpeed() {
+        try {
+            if (sSpeed == null) sSpeed = new SpeedWindow(sApp);
+            sSpeed.show();
+            if (sSpeed.isShown() && sPanel != null) sPanel.hide();
+        } catch (Throwable t) {
+            Log.e(TAG, "open speed failed", t);
+        }
+    }
+
+    static void closeSpeed() {
+        try {
+            if (sSpeed != null) sSpeed.hide();
+        } catch (Throwable t) {
+            Log.i(TAG, "close speed: " + t);
+        }
+        if (sCfg != null) attachWhenAllowed();
+    }
+
     static void openSettings() {
         try {
             if (sSettings == null) sSettings = new SettingsWindow(sApp);
@@ -313,6 +334,10 @@ final class OverlayHost {
             if (sSettings != null) {
                 sSettings.hide();
                 sSettings = null;
+            }
+            if (sSpeed != null) {
+                sSpeed.hide();
+                sSpeed = null;
             }
         } catch (Throwable t) {
             Log.i(TAG, "applySettings: " + t);

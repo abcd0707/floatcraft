@@ -38,6 +38,7 @@ public final class McpServer {
     private static Thread acceptThread;
     private static Context app;
 
+
     private static long[] lastAddrs = new long[0];
     private static double[] lastVals = new double[0];
     private static final Map<Long, double[]> frozen = new LinkedHashMap<Long, double[]>();
@@ -322,6 +323,8 @@ public final class McpServer {
                 {"string_search", "内存搜索字符串：text, limit"},
                 {"crash_log", "已捕获的未处理异常堆栈"},
                 {"net_clear", "清空网络请求记录"},
+                {"speed_set", "设置时间倍率：rate（0.25~8）"},
+                {"speed_get", "查看当前时间倍率"},
         };
         for (String[] d : defs) {
             JSONObject t = new JSONObject();
@@ -500,6 +503,17 @@ public final class McpServer {
                 synchronized (crashes) {
                     return crashes.isEmpty() ? "(none)" : String.join("\n---\n", crashes);
                 }
+            }
+            if (name.equals("speed_set")) {
+                double r = args == null ? 1.0 : args.optDouble("rate", 1.0);
+                BoSettings.speed = r;
+                TimeHook.setRate(r);
+                BoSettings.save(app);
+                return "ok rate=" + String.format(java.util.Locale.US, "%.2f", r) + "x";
+            }
+            if (name.equals("speed_get")) {
+                return String.format(java.util.Locale.US, "%.2f", TimeHook.getRate())
+                        + "x hooked=" + Config.read(app).time + " " + TimeHook.info();
             }
             if (name.equals("net_clear")) {
                 NetHook.clear();
