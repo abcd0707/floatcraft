@@ -86,18 +86,18 @@ final class Ui {
 
     /** 面板宽高：竖屏按比例；横屏用更宽的窗口（两列布局） */
     private static int[] panelSize(android.content.Context c) {
-        // 固定 dp + 屏幕占比双保险：任何情况下都不超过屏幕 62%
+        // 固定 dp + 屏幕占比双保险：任何情况下都不超过屏幕 88%
         android.util.DisplayMetrics m = realMetrics(c);
         int w, h;
         if (landscape(c)) {
             w = dpPx(c, 400);
             h = dpPx(c, 340);
         } else {
-            w = dpPx(c, 300);
-            h = dpPx(c, 460);
+            w = dpPx(c, 440);
+            h = dpPx(c, 560);
         }
-        int maxW = (int) (m.widthPixels * 0.62f);
-        int maxH = (int) (m.heightPixels * 0.62f);
+        int maxW = (int) (m.widthPixels * 0.88f);
+        int maxH = (int) (m.heightPixels * 0.88f);
         if (w > maxW) w = maxW;
         if (h > maxH) h = maxH;
         return new int[]{Math.max(dpPx(c, 200), w), Math.max(dpPx(c, 200), h)};

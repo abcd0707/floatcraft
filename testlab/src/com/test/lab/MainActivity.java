@@ -39,6 +39,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // 启动即写一份样例 SharedPreferences，供「配置(SP)」工具测试
+        try {
+            getSharedPreferences("lab", MODE_PRIVATE).edit()
+                .putString("user", "tester")
+                .putInt("level", 7)
+                .putBoolean("vip", false)
+                .putLong("gold", 12345L)
+                .putFloat("rate", 1.5f)
+                .commit();
+        } catch (Throwable ignore) {
+        }
         try {
             IMG1 = readAsset("pic_checker.png");
             IMG2 = readAsset("pic_radial.png");

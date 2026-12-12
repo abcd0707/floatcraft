@@ -210,6 +210,14 @@ final class ToolMenuWindow {
                                 OverlayHost.openSpeed();
                             }
                         });
+            case 5:
+                return entry("bo_icon_file.png", "配置(SP)", "查看/修改/删除 SharedPreferences", 0xFF8B5CF6, 'P',
+                        new Runnable() {
+                            @Override public void run() {
+                                OverlayHost.closeMenu();
+                                OverlayHost.openPrefs();
+                            }
+                        });
             case 3:
                 if (!Config.read(ctx).net) return null;
                 return entry("bo_icon_net.png", "网络监听", "查看请求网址、请求体与响应", 0xFF10B981, 'N',

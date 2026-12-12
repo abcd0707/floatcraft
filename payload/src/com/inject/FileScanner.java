@@ -191,4 +191,71 @@ final class FileScanner {
         });
         return out;
     }
+
+    /** 读取文本文件（限大小 8MB） */
+    static String readText(File f) {
+        if (f == null || !f.isFile() || f.length() > 8L * 1024 * 1024) {
+            return "<无法读取: 文件不存在或超过 8MB>";
+        }
+        StringBuilder sb = new StringBuilder();
+        BufferedReader br = null;
+        try {
+            br = new BufferedReader(new FileReader(f), 8192);
+            char[] buf = new char[8192];
+            int n;
+            while ((n = br.read(buf)) > 0) sb.append(buf, 0, n);
+        } catch (Throwable t) {
+            return "<读取失败: " + t + ">";
+        } finally {
+            if (br != null) try { br.close(); } catch (Throwable ignore) {}
+        }
+        return sb.toString();
+    }
+
+    /** 写回文本文件（调用方负责权限/路径限制） */
+    static boolean writeText(File f, String text) {
+        java.io.FileWriter fw = null;
+        try {
+            fw = new java.io.FileWriter(f, false);
+            fw.write(text);
+            fw.flush();
+            return true;
+        } catch (Throwable t) {
+            Log.i("BOInject", "writeText: " + t);
+            return false;
+        } finally {
+            if (fw != null) try { fw.close(); } catch (Throwable ignore) {}
+        }
+    }
+
+    /** 删除文件（调用方负责路径限制） */
+    static boolean deleteFile(File f) {
+        try {
+            if (f == null) return false;
+            if (f.isDirectory()) {
+                File[] kids = f.listFiles();
+                if (kids != null) {
+                    for (File k : kids) {
+                        if (!deleteFile(k)) return false;
+                    }
+                }
+            }
+            return f.delete();
+        } catch (Throwable t) {
+            Log.i("BOInject", "deleteFile: " + t);
+            return false;
+        }
+    }
+
+    /** 目录列表，按文件名过滤（大小写不敏感） */
+    static List<Item> listDir(File dir, String filter) {
+        List<Item> all = listDir(dir);
+        if (filter == null || filter.trim().isEmpty()) return all;
+        String q = filter.trim().toLowerCase(java.util.Locale.US);
+        List<Item> out = new ArrayList<Item>();
+        for (Item i : all) {
+            if (i.path.toLowerCase(java.util.Locale.US).contains(q)) out.add(i);
+        }
+        return out;
+    }
 }

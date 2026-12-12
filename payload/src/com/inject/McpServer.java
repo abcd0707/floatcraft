@@ -298,7 +298,7 @@ public final class McpServer {
         String[][] defs = {
                 {"ping", "返回 pong 与进程信息"},
                 {"app_info", "包名 / pid / SDK / ABI / 方向"},
-                {"memory_search", "搜索内存：type=BYTE|DWORD|QWORD|FLOAT|DOUBLE, value, op=eq|gt|lt|range|changed|unchanged|inc|dec, refine=true在结果中筛"},
+                {"memory_search", "搜索内存：type=BYTE|DWORD|QWORD|FLOAT|DOUBLE, value, op=eq|gt|lt|range|changed|unchanged|inc|dec, tolerance=容差(eq模糊), refine=true在结果中筛"},
                 {"memory_read", "读取地址：addr=0x..., type"},
                 {"memory_write", "写入地址：addr=0x..., type, value"},
                 {"freeze_add", "冻结：addr=0x..., type, value(可选)"},
@@ -310,6 +310,10 @@ public final class McpServer {
                 {"image_bytes", "导出内存图片候选的原始字节（hex）：addr"},
                 {"list_files", "文件：path(可选，默认应用目录)"},
                 {"read_file", "预览文件：path"},
+                {"list_dir", "列目录：path(可选), filter(可选)"},
+                {"read_text", "读文本：path"},
+                {"write_text", "写文本(限App数据目录)：path, text"},
+                {"delete_file", "删除文件/目录(限App数据目录)：path"},
                 {"overlay_show", "显示悬浮球"},
                 {"overlay_hide", "隐藏悬浮球"},
                 {"http_request", "进程内发HTTP：url, method(GET/POST/PUT/DELETE), headers(JSON对象), body"},
@@ -319,11 +323,13 @@ public final class McpServer {
                 {"app_state", "内存占用 / 线程数 / 当前 Activity / 网络"},
                 {"prefs_list", "列出 shared_prefs 文件"},
                 {"prefs_get", "读 SharedPreferences：name, key"},
+                {"prefs_set", "写 SharedPreferences：name, key, value, type(string/int/long/float/bool)"},
+                {"prefs_remove", "删 SharedPreferences 键：name, key"},
                 {"shell", "执行命令：cmd（宿主进程权限，不是 root）"},
                 {"string_search", "内存搜索字符串：text, limit"},
                 {"crash_log", "已捕获的未处理异常堆栈"},
                 {"net_clear", "清空网络请求记录"},
-                {"window_info", "当前悬浮窗的实际宽高/位置/屏幕尺寸/方向"},
+                {"window_info", "当前悬浮窗的实际宽高/位置/屏幕尺寸/方向/SP状态"},
                 {"speed_set", "设置时间倍率：rate（0.25~8）"},
                 {"speed_get", "查看当前时间倍率"},
         };
@@ -493,6 +499,32 @@ public final class McpServer {
             if (name.equals("prefs_get")) {
                 return prefsGet(str(args, "name"), str(args, "key"));
             }
+            if (name.equals("prefs_set")) {
+                String n = str(args, "name"), k = str(args, "key"), v = str(args, "value");
+                String ty = str(args, "type");
+                if (n.isEmpty() || k.isEmpty()) return "need name/key";
+                n = n.endsWith(".xml") ? n.substring(0, n.length() - 4) : n;
+                android.content.SharedPreferences sp = app.getSharedPreferences(n, Context.MODE_PRIVATE);
+                android.content.SharedPreferences.Editor ed = sp.edit();
+                try {
+                    if ("int".equals(ty)) ed.putInt(k, Integer.parseInt(v.trim()));
+                    else if ("long".equals(ty)) ed.putLong(k, Long.parseLong(v.trim()));
+                    else if ("float".equals(ty)) ed.putFloat(k, Float.parseFloat(v.trim()));
+                    else if ("bool".equals(ty) || "boolean".equals(ty)) ed.putBoolean(k, Boolean.parseBoolean(v.trim()));
+                    else ed.putString(k, v);
+                } catch (Throwable e) {
+                    return "bad value: " + e;
+                }
+                ed.commit();
+                return "ok " + k + "=" + v;
+            }
+            if (name.equals("prefs_remove")) {
+                String n = str(args, "name"), k = str(args, "key");
+                if (n.isEmpty() || k.isEmpty()) return "need name/key";
+                n = n.endsWith(".xml") ? n.substring(0, n.length() - 4) : n;
+                app.getSharedPreferences(n, Context.MODE_PRIVATE).edit().remove(k).commit();
+                return "ok removed " + k;
+            }
             if (name.equals("shell")) {
                 return shell(str(args, "cmd"));
             }
@@ -519,6 +551,43 @@ public final class McpServer {
                         .append('\n');
                 sb.append(OverlayHost.dumpWindows());
                 return sb.toString();
+            }
+            if (name.equals("list_dir")) {
+                String p = str(args, "path");
+                java.io.File dir = p.isEmpty() ? app.getDataDir()
+                        : new java.io.File(p);
+                String flt = str(args, "filter");
+                java.util.List<FileScanner.Item> items = FileScanner.listDir(dir, flt);
+                StringBuilder sb = new StringBuilder("path=").append(dir.getAbsolutePath())
+                        .append(" count=").append(items.size()).append('\n');
+                for (FileScanner.Item i : items) {
+                    sb.append(i.note).append('\t').append(FileScanner.human(i.size))
+                            .append('\t').append(i.path).append('\n');
+                }
+                return sb.toString();
+            }
+            if (name.equals("read_text")) {
+                String p = str(args, "path");
+                if (p.isEmpty()) return "need path";
+                return FileScanner.readText(new java.io.File(p));
+            }
+            if (name.equals("write_text")) {
+                String p = str(args, "path");
+                String text = str(args, "text");
+                if (p.isEmpty()) return "need path";
+                java.io.File f = new java.io.File(p);
+                String data = app.getDataDir() == null ? "" : app.getDataDir().getAbsolutePath();
+                if (!f.getAbsolutePath().startsWith(data)) return "denied: only app data dir";
+                return FileScanner.writeText(f, text) ? "ok" : "failed";
+            }
+            if (name.equals("delete_file")) {
+                String p = str(args, "path");
+                if (p.isEmpty()) return "need path";
+                java.io.File f = new java.io.File(p);
+                String data = app.getDataDir() == null ? "" : app.getDataDir().getAbsolutePath();
+                if (!f.getAbsolutePath().startsWith(data)
+                        || f.getAbsolutePath().equals(data)) return "denied: only app data dir";
+                return FileScanner.deleteFile(f) ? "ok" : "failed";
             }
             if (name.equals("speed_set")) {
                 double r = args == null ? 1.0 : args.optDouble("rate", 1.0);
@@ -833,6 +902,18 @@ public final class McpServer {
                 hi = MemTool.parseValue(t, v.substring(i + 1));
             } else {
                 lo = hi = MemTool.parseValue(t, v);
+            }
+        }
+        // 近似匹配：tolerance>0 时把 eq 变成 [v-tol, v+tol] 区间
+        double tol = args == null ? 0 : args.optDouble("tolerance", 0);
+        if (tol > 0 && (op == MemTool.OP_EQ || op == MemTool.OP_RANGE)) {
+            if (op == MemTool.OP_EQ) {
+                hi = lo + tol;
+                lo = lo - tol;
+                op = MemTool.OP_RANGE;
+            } else {
+                lo -= tol;
+                hi += tol;
             }
         }
         final long[] found;

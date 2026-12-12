@@ -39,6 +39,7 @@ final class OverlayHost {
     private static FileWindow sFiles;
     private static SettingsWindow sSettings;
     private static SpeedWindow sSpeed;
+    private static PrefsWindow sPrefs;
     private static ToolMenuWindow sMenu;
     private static java.lang.ref.WeakReference<android.app.Activity> sActivity;
 
@@ -184,6 +185,7 @@ final class OverlayHost {
         if (sFiles != null && sFiles.isShown()) return;
         if (sSettings != null && sSettings.isShown()) return;
         if (sSpeed != null && sSpeed.isShown()) return;
+        if (sPrefs != null && sPrefs.isShown()) return;
         if (sCfg.mode == Config.MODE_IN_APP && !sAppVisible) return;
         if (sPanel != null && sPanel.isShown()) return;
         if (!canDraw(sApp)) {
@@ -381,6 +383,25 @@ final class OverlayHost {
         if (sCfg != null) attachWhenAllowed();
     }
 
+    static void openPrefs() {
+        try {
+            if (sPrefs == null) sPrefs = new PrefsWindow(sApp);
+            sPrefs.show();
+            if (sPrefs.isShown() && sPanel != null) sPanel.hide();
+        } catch (Throwable t) {
+            Log.e(TAG, "open prefs failed", t);
+        }
+    }
+
+    static void closePrefs() {
+        try {
+            if (sPrefs != null) sPrefs.hide();
+        } catch (Throwable t) {
+            Log.i(TAG, "close prefs: " + t);
+        }
+        if (sCfg != null) attachWhenAllowed();
+    }
+
     static void openSettings() {
         try {
             if (sSettings == null) sSettings = new SettingsWindow(sApp);
@@ -435,6 +456,10 @@ final class OverlayHost {
             if (sSpeed != null) {
                 sSpeed.hide();
                 sSpeed = null;
+            }
+            if (sPrefs != null) {
+                sPrefs.hide();
+                sPrefs = null;
             }
         } catch (Throwable t) {
             Log.i(TAG, "applySettings: " + t);

@@ -49,6 +49,11 @@ final class FileWindow {
     private final List<FileScanner.Item> rows = new ArrayList<FileScanner.Item>();
     private int mode; // 0=打开的文件 1=内存映射 2=应用目录
     private File currentDir;
+    private String filter = "";
+    private android.widget.EditText pathInput;
+    private android.widget.EditText searchInput;
+    private boolean editing;
+    private android.widget.EditText editInput;
     private boolean shown;
     private FileScanner.Item current;
     private final ArrayList<TextView> modeChips = new ArrayList<TextView>();
@@ -213,7 +218,7 @@ final class FileWindow {
 
         LinearLayout tabs = new LinearLayout(ctx);
         tabs.setOrientation(LinearLayout.HORIZONTAL);
-        String[] names = {"打开的文件", "内存映射", "应用目录"};
+        String[] names = {"打开的文件", "内存映射", "应用目录", "目录浏览"};
         for (int i = 0; i < names.length; i++) {
             final int idx = i;
             TextView c = chip(names[i]);
@@ -235,6 +240,54 @@ final class FileWindow {
             tabsWrap.addView(c0);
         }
         content.addView(tabsWrap);
+
+        WrapRow nav = new WrapRow(ctx, dp(6));
+        pathInput = new android.widget.EditText(ctx);
+        pathInput.setHint("目录路径（回车跳转）");
+        pathInput.setTextColor(Ui.text());
+        pathInput.setHintTextColor(Ui.dim());
+        pathInput.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
+        pathInput.setSingleLine(true);
+        pathInput.setBackground(round(Ui.chip(), dp(14), 1, Ui.stroke()));
+        pathInput.setPadding(dp(10), dp(6), dp(10), dp(6));
+        pathInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                setInputFocus(hasFocus);
+            }
+        });
+        pathInput.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override
+            public boolean onEditorAction(TextView v, int actionId, android.view.KeyEvent e) {
+                jumpPath();
+                return true;
+            }
+        });
+        nav.addView(pathInput);
+        searchInput = new android.widget.EditText(ctx);
+        searchInput.setHint("搜索文件名");
+        searchInput.setTextColor(Ui.text());
+        searchInput.setTextColor(Ui.text());
+        searchInput.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
+        searchInput.setSingleLine(true);
+        searchInput.setBackground(round(Ui.chip(), dp(14), 1, Ui.stroke()));
+        searchInput.setPadding(dp(10), dp(6), dp(10), dp(6));
+        searchInput.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override
+            public void onFocusChange(View v, boolean hasFocus) {
+                setInputFocus(hasFocus);
+            }
+        });
+        searchInput.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) {
+                filter = s.toString();
+                if (mode >= 2) refresh();
+            }
+        });
+        nav.addView(searchInput);
+        content.addView(nav);
 
         status = new TextView(ctx);
         status.setTextColor(Ui.accentText());
@@ -269,16 +322,6 @@ final class FileWindow {
 
         LinearLayout bar = new LinearLayout(ctx);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        TextView back = chip("返回列表");
-        back.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                detail.setVisibility(View.GONE);
-                list.setVisibility(View.VISIBLE);
-            }
-        });
-        bar.addView(back);
-
         TextView export = chip("导出到下载");
         export.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -296,6 +339,24 @@ final class FileWindow {
             }
         });
         bar.addView(copyPath);
+
+        TextView editBtn = chip("编辑");
+        editBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                toggleEdit();
+            }
+        });
+        bar.addView(editBtn);
+
+        TextView delBtn = chip("删除");
+        delBtn.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                deleteCurrent();
+            }
+        });
+        bar.addView(delBtn);
         content.addView(bar);
     }
 
@@ -343,11 +404,16 @@ final class FileWindow {
                 status.setText("映射进内存的文件 " + rows.size() + " 个");
             } else {
                 if (currentDir == null) {
-                    rows.addAll(FileScanner.appDirs(ctx));
-                    status.setText("应用目录 " + rows.size() + " 个（点目录进入）");
+                    if (mode == 2) {
+                        rows.addAll(FileScanner.appDirs(ctx));
+                    } else {
+                        currentDir = ctx.getDataDir();
+                    }
+                    rows.addAll(FileScanner.listDir(currentDir == null ? ctx.getFilesDir() : currentDir, filter));
+                    status.setText("目录浏览（输入路径跳转 / 搜索过滤）");
                 } else {
-                    rows.addAll(FileScanner.listDir(currentDir));
-                    status.setText(currentDir.getAbsolutePath());
+                    rows.addAll(FileScanner.listDir(currentDir, filter));
+                    status.setText(currentDir.getAbsolutePath() + (filter.isEmpty() ? "" : "  过滤:" + filter));
                 }
             }
         } catch (Throwable t) {
@@ -356,9 +422,122 @@ final class FileWindow {
         if (adapter != null) adapter.notifyDataSetChanged();
     }
 
+    private void deleteCurrent() {
+        if (current == null) {
+            status.setText("请先选一个文件");
+            return;
+        }
+        File f = new File(current.path);
+        String data = ctx.getDataDir() == null ? "" : ctx.getDataDir().getAbsolutePath();
+        if (!f.getAbsolutePath().startsWith(data)
+                || f.getAbsolutePath().equals(data)) {
+            status.setText("只能删除本应用数据目录内的文件");
+            return;
+        }
+        boolean ok = FileScanner.deleteFile(f);
+        status.setText(ok ? "已删除: " + f.getName() : "删除失败");
+        if (ok) {
+            current = null;
+            detail.setVisibility(View.GONE);
+            list.setVisibility(View.VISIBLE);
+            refresh();
+        }
+    }
+
+    private void toggleEdit() {
+        if (current == null) {
+            status.setText("请先选一个文件");
+            return;
+        }
+        File f = new File(current.path);
+        if (!f.isFile()) {
+            status.setText("只能编辑文件");
+            return;
+        }
+        String data = ctx.getDataDir() == null ? "" : ctx.getDataDir().getAbsolutePath();
+        if (!f.getAbsolutePath().startsWith(data)) {
+            status.setText("只能编辑本应用数据目录内的文件");
+            return;
+        }
+        if (editing) {
+            boolean ok = FileScanner.writeText(f, editInput.getText().toString());
+            status.setText(ok ? "已保存: " + f.getName() : "保存失败");
+            editing = false;
+            editInput.setVisibility(View.GONE);
+            detailText.setVisibility(View.VISIBLE);
+            open(current);
+        } else {
+            String text = FileScanner.readText(f);
+            if (text.startsWith("<")) {
+                status.setText(text);
+                return;
+            }
+            editing = true;
+            if (editInput == null) {
+                editInput = new android.widget.EditText(ctx);
+                editInput.setTextColor(Ui.text());
+                editInput.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.dpPx(ctx, 11));
+                editInput.setGravity(android.view.Gravity.TOP);
+                detail.addView(editInput, new ScrollView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            }
+            editInput.setText(text);
+            editInput.setVisibility(View.VISIBLE);
+            detailText.setVisibility(View.GONE);
+            status.setText("编辑中，再点「编辑」保存");
+        }
+    }
+
+    private void setInputFocus(boolean focus) {
+        if (lp == null) return;
+        try {
+            lp.flags = focus
+                    ? (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+                    : (WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                            | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL);
+            wm.updateViewLayout(root, lp);
+        } catch (Throwable ignore) {
+        }
+    }
+
+    private void jumpPath() {
+        if (mode < 2) {
+            status.setText("请先切到目录浏览");
+            return;
+        }
+        String p = pathInput.getText().toString().trim();
+        if (p.isEmpty()) {
+            status.setText("请输入目录路径");
+            return;
+        }
+        File f = new File(p);
+        if (!f.exists() || !f.isDirectory()) {
+            status.setText("目录不存在: " + p);
+            return;
+        }
+        currentDir = f;
+        filter = "";
+        searchInput.setText("");
+        refresh();
+    }
+
     private void goUp() {
-        if (mode != 2) {
-            status.setText("只有「应用目录」可以用上级目录");
+        if (detail != null && detail.getVisibility() == View.VISIBLE) {
+            detail.setVisibility(View.GONE);
+            list.setVisibility(View.VISIBLE);
+            current = null;
+            editing = false;
+            setInputFocus(false);
+            return;
+        }
+        if (editing) {
+            editing = false;
+            setInputFocus(false);
+            refresh();
+            return;
+        }
+        if (mode < 2) {
+            status.setText("只有目录模式可以用上级目录");
             return;
         }
         if (currentDir == null) {
@@ -376,7 +555,7 @@ final class FileWindow {
     }
 
     private void open(FileScanner.Item item) {
-        if (mode == 2 && item.note != null && item.note.equals("目录")) {
+        if (mode >= 2 && item.note != null && item.note.equals("目录")) {
             File dir = new File(item.path);
             if (dir.isDirectory()) {
                 currentDir = dir;
